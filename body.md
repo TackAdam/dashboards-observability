@@ -1,31 +1,61 @@
 ### Description
 
-Two layout problems on the shared APM time-series chart (`PromQLLineChart`), first seen on Service › Overview, "Fault rate by operations".
+Three fixes for the APM Services and Service overview pages. Each section below has its own before/after screenshots. Before is current `main`; after is this branch.
 
-- **Tooltip unreadable.** The ECharts tooltip had no positioning or confinement and a fixed `min-width`, so near the left edge it ran off the page with only the values visible. Now it flips to the side of the cursor with room and stays inside the chart; long names wrap (max 3 lines) with right-aligned values; series that don't fit the chart height fold into "+N more" (top series by value first); names are HTML-escaped. Legend entries keep the distinguishing tail of long names (`…StreamLiveScoreboardUpdates`) with the full name on hover. Logic is in `shared/utils/chart_tooltip.ts`.
-- **Charts overflow when the left nav is pinned.** ECharts sets a fixed pixel width on its inner element, which became the panel's min-content so the row could not shrink. `contain: inline-size` on the chart container fixes it.
+1. [Chart tooltips unreadable](#1-chart-tooltips-are-unreadable) (shared `PromQLLineChart`)
+2. [Charts overflow when the left nav is pinned](#2-charts-overflow-when-the-left-nav-is-pinned) (shared `PromQLLineChart`)
+3. [Services table slow / blank latency at long ranges](#3-services-table-held-up-by-the-latency-query-at-long-ranges)
 
-Both live in the shared component, so every chart that uses it picks them up with no per-page code. Queries, links and saved state are untouched.
+### 1. Chart tooltips are unreadable
 
-Not covered: the "assistant panel open" width and a 20+ series browser run (20+ series is unit-tested only); the legacy non-PromQL charts.
+First seen on Service › Overview, "Fault rate by operations". The ECharts tooltip had no positioning or confinement and a fixed `min-width`, so near the left edge it ran off the page with only the values visible.
 
-### Issues Resolved
+- Flips to the side of the cursor with room and stays inside the chart.
+- Long names wrap (max 3 lines); values are right-aligned and never wrap.
+- Series that don't fit the chart height fold into "+N more" (top series by value first).
+- Series names are HTML-escaped.
+- Legend entries keep the distinguishing tail of long names (`…StreamLiveScoreboardUpdates`) with the full name on hover.
+- Logic is in `shared/utils/chart_tooltip.ts`, so every chart using `PromQLLineChart` gets it with no per-page code.
 
-N/A (UX fundamentals: "Charts can't be read")
-
-## Screenshot
-
-Before is current `main`, after is this branch. Data is a synthetic service with 12 operations and 70–110 character names. Tooltips measured against viewport: before up to 694px off the left edge; after always inside the chart.
+Data is a synthetic service with 12 operations and 70–110 character names. Measured against the viewport, the tooltip started up to 694px off the left edge before and is always inside its chart after.
 
 | Before | After |
 | --- | --- |
-| <img width="600" alt="1before_fault_first_1280.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/1before_fault_first_1280.png" /> | <img width="600" alt="1after_fault_first_1280.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/1after_fault_first_1280.png" /> |
-| <img width="600" alt="2before_fault_last_1440.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/2before_fault_last_1440.png" /> | <img width="600" alt="2after_fault_last_1440.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/2after_fault_last_1440.png" /> |
-| <img width="600" alt="3before_many_series.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/3before_many_series.png" /> | <img width="600" alt="3after_many_series.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/3after_many_series.png" /> |
-| <img width="600" alt="4before_nav_pinned_1100.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/4before_nav_pinned_1100.png" /> | <img width="600" alt="4after_nav_pinned_1100.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/4after_nav_pinned_1100.png" /> |
+| <img width="600" alt="1before_fault_first_1280" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/1before_fault_first_1280.png" /><br>First point, 1280px | <img width="600" alt="1after_fault_first_1280" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/1after_fault_first_1280.png" /><br>First point, 1280px |
+| <img width="600" alt="2before_fault_last_1440" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/2before_fault_last_1440.png" /><br>Last point, 1440px | <img width="600" alt="2after_fault_last_1440" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/2after_fault_last_1440.png" /><br>Last point, 1440px |
+| <img width="600" alt="3before_many_series" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/3before_many_series.png" /><br>Top 10 (11 series) | <img width="600" alt="3after_many_series" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/3after_many_series.png" /><br>Top 3 plus "+8 more", inside the chart |
 
-1 = first point at 1280px, 2 = last point at 1440px, 3 = Top 10 (11 series), 4 = nav pinned at 1100px (document 1284px in a 1100px viewport before; 1100px after).
+### 2. Charts overflow when the left nav is pinned
+
+ECharts sets a fixed pixel width on its inner element, which became the panel's min-content, so the row could not shrink when the nav was pinned. `contain: inline-size` on the chart container fixes it.
+
+| Before | After |
+| --- | --- |
+| <img width="600" alt="4before_nav_pinned_1100" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/4before_nav_pinned_1100.png" /><br>1100px viewport, nav pinned: document 1284px, right column cut off | <img width="600" alt="4after_nav_pinned_1100" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/chart-tooltip/4after_nav_pinned_1100.png" /><br>Same: document 1100px, both columns visible |
+
+### 3. Services table held up by the latency query at long ranges
+
+A 30-day HAR of the Services page showed the filter **is** pushed into every query (all scoped to the searched services), but at 30d the scoped queries took 5–9.5s and the P99 `histogram_quantile` queries failed with 503 "No Living connections". Because the hook reported one combined loading state, the whole table waited for the slowest query, and one 503 left latency as "-" with a "metrics could not be loaded" banner.
+
+- The latency percentile query (the heaviest) now starts after throughput / failure settle instead of alongside them.
+- A 503 on the latency queries is retried once.
+- The table waits for the core metrics only (`isCoreLoading`); the latency cell shows a spinner until its value arrives (`isLatencyLoading`) instead of "-".
+
+The slow and failing latency queries are simulated by intercepting the request in the browser (9s delay; first request answered with a 503). Local data is too small to be slow on its own.
+
+| Before | After |
+| --- | --- |
+| <img width="600" alt="5before_latency_slow" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/latency/5before_latency_slow.png" /><br>Latency query slow (4.5s in): table in loading state, latency "-" | <img width="600" alt="5after_latency_slow" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/latency/5after_latency_slow.png" /><br>Same moment: latency shows a spinner, rest of the table is ready |
+| <img width="600" alt="6before_latency_503" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/latency/6before_latency_503.png" /><br>One 503 on latency: "-" and a "metrics could not be loaded" banner | <img width="600" alt="6after_latency_503" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/latency/6after_latency_503.png" /><br>Retried once: latency values load, no banner |
+
+### Not covered
+- The "assistant panel open" width, and a 20+ series browser run (unit-tested only).
+- Query cost itself at very long ranges on large catalogs (the scoped queries are still heavy at 30d); this change only stops it blocking the rest of the page and handles a transient 503.
+- Searches matching more than ~75 services still fall back to unscoped queries (name list over 1200 characters); not changed here.
+
+### Issues Resolved
+N/A (UX fundamentals: "Charts can't be read"; Services page slow at long ranges)
 
 ### Check List
-- [x] New functionality includes testing (`chart_tooltip.test.ts`; APM suite passes)
+- [x] New functionality includes testing (`chart_tooltip.test.ts`, `retry_unavailable.test.ts`, hook and Services page tests; APM suite passes)
 - [x] Commits are signed per the DCO using `--signoff`
