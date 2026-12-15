@@ -5,6 +5,7 @@ Three fixes for the APM Services and Service overview pages. Each section below 
 1. [Chart tooltips unreadable](#1-chart-tooltips-are-unreadable) (shared `PromQLLineChart`)
 2. [Charts overflow when the left nav is pinned](#2-charts-overflow-when-the-left-nav-is-pinned) (shared `PromQLLineChart`)
 3. [Services table slow / blank latency at long ranges](#3-services-table-held-up-by-the-latency-query-at-long-ranges)
+4. [Tooltip acceptance matrix and the other APM charts](#4-tooltip-acceptance-matrix-and-the-other-apm-charts)
 
 ### 1. Chart tooltips are unreadable
 
@@ -48,9 +49,25 @@ The slow and failing latency queries are simulated by intercepting the request i
 | <img width="600" alt="5before_latency_slow" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/latency/5before_latency_slow.png" /><br>Latency query slow (4.5s in): table in loading state, latency "-" | <img width="600" alt="5after_latency_slow" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/latency/5after_latency_slow.png" /><br>Same moment: latency shows a spinner, rest of the table is ready |
 | <img width="600" alt="6before_latency_503" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/latency/6before_latency_503.png" /><br>One 503 on latency: "-" and a "metrics could not be loaded" banner | <img width="600" alt="6after_latency_503" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/latency/6after_latency_503.png" /><br>Retried once: latency values load, no banner |
 
+### 4. Tooltip acceptance matrix and the other APM charts
+
+The SLO budget-remaining chart, the SLO burn-rate chart and the Services SLO sparkline had the default ECharts tooltip, which can clip at the chart edge. They now share the same confined, flipping, wrapping options (`confinedTooltipOptions`) as the PromQL line chart, and burn-rate tier names are HTML-escaped. The metric card and table sparklines have tooltips disabled, so nothing changes there.
+
+Browser check on "Fault rate by operations", hovering the first and last data point: **32 of 32 cases pass** (whole tooltip inside both its chart and the viewport).
+
+| Width | Series | First / last point |
+| --- | --- | --- |
+| 1280px, 1440px | 1 operation (2 series), Top 3, Top 5, Top 10 (11 series) | pass / pass |
+| 880px, 1040px (1280 / 1440 with a 400px side panel emulated) | same four | pass / pass |
+
+| 1 operation, 1280px (first point) | Top 5, side panel emulated (last point) |
+| --- | --- |
+| <img width="600" alt="7after_one_series_first_1280.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/matrix/7after_one_series_first_1280.png" /> | <img width="600" alt="7after_top5_last_assistant_open.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/matrix/7after_top5_last_assistant_open.png" /> |
+
 ### Not covered
-- The "assistant panel open" width, and a 20+ series browser run (unit-tested only).
-- Query cost itself at very long ranges on large catalogs (the scoped queries are still heavy at 30d); this change only stops it blocking the rest of the page and handles a transient 503.
+- The assistant panel is not installed on the test stack: it is emulated by narrowing the viewport 400px. 20+ series cannot occur on these charts (Top N is at most 10, plus "overall"), so that case is unit-tested only. The SLO charts are covered by option-level unit tests, not the browser (no SLOs on the test stack).
+- Charts outside the APM pages (Logs, Traces, Metrics, dashboard panels, alerting, Event Analytics) are not changed.
+- Query cost itself at very long ranges on large catalogs (the scoped queries are still heavy at 30d); section 3 only stops it blocking the rest of the page and handles a transient 503.
 - Searches matching more than ~75 services still fall back to unscoped queries (name list over 1200 characters); not changed here.
 
 ### Issues Resolved
