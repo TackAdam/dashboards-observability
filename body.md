@@ -1,11 +1,12 @@
 ### Description
 
-Three fixes for the APM Services and Service overview pages. Each section below has its own before/after screenshots. Before is current `main`; after is this branch.
+Fixes for the APM Services and Service overview pages. Each section below has its own before/after screenshots. Before is current `main`; after is this branch.
 
 1. [Chart tooltips unreadable](#1-chart-tooltips-are-unreadable) (shared `PromQLLineChart`)
 2. [Charts overflow when the left nav is pinned](#2-charts-overflow-when-the-left-nav-is-pinned) (shared `PromQLLineChart`)
 3. [Services table slow / blank latency at long ranges](#3-services-table-held-up-by-the-latency-query-at-long-ranges)
 4. [Tooltip acceptance matrix and the other APM charts](#4-tooltip-acceptance-matrix-and-the-other-apm-charts)
+5. [Chart legend: full names, no pager](#5-chart-legend-full-names-no-pager)
 
 ### 1. Chart tooltips are unreadable
 
@@ -63,6 +64,25 @@ Browser check on "Fault rate by operations", hovering the first and last data po
 | 1 operation, 1280px (first point) | Top 5, side panel emulated (last point) |
 | --- | --- |
 | <img width="600" alt="7after_one_series_first_1280.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/matrix/7after_one_series_first_1280.png" /> | <img width="600" alt="7after_top5_last_assistant_open.png" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/matrix/7after_top5_last_assistant_open.png" /> |
+
+### 5. Chart legend: full names, no pager
+
+The legend on "Fault rate by operations" was an ECharts scroll legend: a "1/6" pager with names cut off, so you could not tell which line was which operation. It is replaced by an HTML legend under the plot (`shared/components/chart_legend.tsx`), used by `PromQLLineChart`:
+
+- Every series name is listed in full, wrapping at path separators, with the full name as the entry's tooltip. No pager.
+- Fixed maximum height (112px); beyond it the legend scrolls inside that height. It sits outside the chart canvas, so it never reduces the plot: the plot canvas measured 300px before and after.
+- Hover highlights the line; click isolates it, click again restores; shift-click adds or removes a series from the isolated set. Hidden entries are struck through. Entries are buttons (keyboard focus, `aria-pressed`).
+- The ECharts legend component is kept hidden only for its selection state, so the synced crosshair still skips hidden series.
+
+| Before | After |
+| --- | --- |
+| <img width="600" alt="8before_legend_top10" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/legend/8before_legend_top10.png" /><br>Top 10: "1/6" pager, names cut off | <img width="600" alt="8after_legend_top10" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/legend/8after_legend_top10.png" /><br>Top 10: every name in full, scrolls inside 112px |
+
+| Hover | Click (isolate) | Shift-click (add a series) |
+| --- | --- | --- |
+| <img width="380" alt="9after_legend_hover" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/legend/9after_legend_hover.png" /> | <img width="380" alt="9after_legend_isolate" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/legend/9after_legend_isolate.png" /> | <img width="380" alt="9after_legend_shift_add" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/legend/9after_legend_shift_add.png" /> |
+
+Checked in the browser with 10 and 13 legend entries (long names): no pager, every entry reachable. 20 series is covered by a component test (20 entries, names over 60 characters, each with its full name as the title).
 
 ### Not covered
 - The assistant panel is not installed on the test stack: it is emulated by narrowing the viewport 400px. 20+ series cannot occur on these charts (Top N is at most 10, plus "overall"), so that case is unit-tested only. The SLO charts are covered by option-level unit tests, not the browser (no SLOs on the test stack).
