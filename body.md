@@ -90,7 +90,7 @@ Checked in the browser with 10 and 13 legend entries (long names): no pager, eve
 
 ### 6. Metric cards and sparklines resize with their container
 
-The five metric cards on the Service overview (Throughput, Fault rate, Error rate, Availability, Latency) and the table sparklines only resized on a *window* resize. Pinning or unpinning the left nav changes their container without a window resize, so their ECharts canvas kept its old width until a refresh: measured **257px canvas in a 217px card**, with the Latency card's canvas past the right edge of the page (the customer's "charts stop resizing and spill off the right").
+The five metric cards on the Service overview (Throughput, Fault rate, Error rate, Availability, Latency) and the table sparklines only resized on a *window* resize. Pinning or unpinning the left nav changes their container without a window resize, so their ECharts canvas kept its old width until a refresh: measured **257px canvas in a 217px card**, with the Latency card's canvas past the right edge of the page.
 
 A shared `useChartResize` hook (`shared/hooks/use_chart_resize.ts`) now resizes on window resize and on container resize (`ResizeObserver`, at most once per frame), and re-binds when the chart element mounts (these charts only render once data has loaded). The card's chart container also clips a stale canvas.
 
@@ -118,7 +118,7 @@ With the Ask AI panel open (a narrower content area) and a long service name, th
 
 - The title (`ServiceTitle` in `shared/components/service_header.tsx`) stays on one line, truncates with an ellipsis and shows the full name on hover. It is capped to the space the header actually has, because OSD's header wrappers size themselves to their content (an uncapped `nowrap` title pushed the controls off the page).
 - Under 1100px of page header width (`useHeaderWidth`) the time picker narrows to 240px: no "Show dates" link, icon-only Refresh. The title keeps at least 120px and the picker and settings button stay on screen.
-- The Ask AI panel is not installed on the test stack, so a narrower content area is emulated with narrower viewports: 1440 / 1280 are the ticket's widths, 1040 / 880 stand in for them with the panel open.
+- The Ask AI panel is not installed on the test stack, so a narrower content area is emulated with narrower viewports: 1440 / 1280 are the target widths, 1040 / 880 stand in for them with the panel open.
 
 Checked with names of 14, 40 and 80 characters at 1440, 1280, 1040, 960, 880 and 768px: always one line, controls on screen, no page overflow.
 
