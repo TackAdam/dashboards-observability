@@ -2,41 +2,42 @@
 
 Two fixes: the same service showing contradicting fault / error numbers on different pages, and error messages that leave the user stuck with no cause or next step. Each section has its own before/after screenshots. Before is current `main`; after is this branch. Stacks on #3018 (merged).
 
-1. [One definition of fault rate and error rate on every tab](#1-one-definition-of-fault-rate-and-error-rate-on-every-tab)
+1. [One definition of server error rate and client error rate on every tab](#1-one-definition-of-server-error-rate-and-client-error-rate-on-every-tab)
 2. [Errors say what failed, the likely cause and the next step](#2-errors-say-what-failed-the-likely-cause-and-the-next-step)
 3. [Follow-ups from the review of #3018](#3-follow-ups-from-the-review-of-3018)
 
-### 1. One definition of fault rate and error rate on every tab
+### 1. One definition of server error rate and client error rate on every tab
 
-The same service over the same window showed different "failure" numbers on different pages, and Operations showed Error rate 0% next to low availability. The same measure was computed three ways:
+The same service over the same window showed different "failure" numbers on different pages, and Operations showed an "Error rate" of 0% next to low availability. The same measure was computed three ways, and the names ("Failure rate", "Fault rate", "Error rate") overlapped:
 
 | Place | Before | Now |
 | --- | --- | --- |
-| Top list "Fault rate" | 5xx / requests, ratio of sums | unchanged: this is the definition |
-| Catalog "Failure rate" | (4xx + 5xx) / requests | **Fault rate** (5xx / requests), same query as the top list |
+| Top list "Fault rate" | 5xx / requests, ratio of sums | **Server error rate** (same query: this is the definition) |
+| Catalog "Failure rate" | (4xx + 5xx) / requests | **Server error rate** (5xx / requests), same query as the top list |
 | Overview "Fault rate (5xx)" card | average of per-step ratios (moves on refresh) | headline is the window ratio of sums, same as above; the sparkline and trend stay per-step |
-| Operations / Dependencies | Error rate (4xx) and Availability only | **Fault rate (5xx)** column next to Error rate (4xx) |
+| Operations / Dependencies | Error rate (4xx) and Availability only | **Server error rate (5xx)** column next to **Client error rate (4xx)** |
 
-- **Fault rate = 5xx / requests, error rate = 4xx / requests**, as a ratio of sums over the selected window; availability = 100% − fault rate (client errors do not reduce it).
-- Labels, info tooltips and colours (fault red, error amber) come from one module (`common/metric_definitions.ts`); the catalog column and filter ("Failure rate", "Failure ratio") are now "Fault rate", and the SLO strip "Aggregate error ratio" is "Aggregate SLO miss rate" (it is an SLI ratio, not 5xx).
+- **Server error rate = 5xx / requests, client error rate = 4xx / requests**, as a ratio of sums over the selected window; availability = 100% − server error rate (client errors do not reduce it). The server error rate is what the data calls a fault; the tooltip says so ("also called a fault").
+- The names are the HTTP class names (5xx Server Error, 4xx Client Error), so they need no AWS vocabulary, and "Client error rate" cannot be read as "the service has no errors" when availability is low.
+- Labels and info tooltips come from one module (`common/metric_definitions.ts`) and are used on the catalog column and filter, top lists, Overview cards, Operations / Dependencies columns and filters, service map and chart titles. "Failure rate" and "Failure ratio" are retired; the SLO strip "Aggregate error ratio" is "Aggregate SLO miss rate" (it is an SLI ratio, not 5xx).
+- **One colour per measure** in every chart that shows either: server error red, client error yellow, server error listed first. The Dependencies chart used its own series names and rendered blue and green; it now uses the shared ones.
 - A query that failed shows "-" in the Operations / Dependencies tables, never a false 0%.
-- The "Faults and Errors" chart is "Fault rate and error rate" with the same colours.
-- Service map labels use the same casing.
 
-**Same service (`weather-agent`), same window, measured in the browser:**
-
-| | Top list | Catalog | Overview card | Operations |
-| --- | --- | --- | --- | --- |
-| Before | 4.04% | 9.6% ("Failure rate", 4xx + 5xx) | 2.33% | no fault column (error 5.57%, availability 96.0%) |
-| After | 4.19% | 4.2% | 4.19% | 4.17% (single operation; a few seconds of data drift) |
+**Same service (`weather-agent`), same window, measured in the browser before this change:** top list 4.04%, catalog "Failure rate" 9.6% (4xx + 5xx), Overview card 2.33%, Operations: no server error column. After the change, the same widgets read 4.19% / 4.2% / 4.19% / 4.17% (the Operations row is a single operation; the small differences are seconds of live data).
 
 | Before | After |
 | --- | --- |
-| <img width="600" alt="b_1_services" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/b_1_services.png" /><br>Top list 4.04% vs catalog "Failure rate" 9.6% | <img width="600" alt="a_1_services" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/a_1_services.png" /><br>Top list 4.19% and catalog "Fault rate" 4.2% |
-| <img width="600" alt="b_2_overview_kpis" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/b_2_overview_kpis.png" /><br>Cards: "Avg" of steps, Fault 2.33% | <img width="600" alt="a_2_overview_kpis" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/a_2_overview_kpis.png" /><br>Cards: "Selected range", Fault 4.19%, with definition tooltips |
-| <img width="600" alt="b_3_operations" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/b_3_operations.png" /><br>Operations: Error rate 5.57% and Availability, no fault column | <img width="600" alt="a_3_operations" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/a_3_operations.png" /><br>Operations: Fault rate (5xx) next to Error rate (4xx); chart colours match |
+| <img width="600" alt="b_1_services" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/b_1_services.png" /><br>Top list 4.04% vs catalog "Failure rate" 9.6% | <img width="600" alt="a2_1_services" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/a2_1_services.png" /><br>Top list and catalog both "Server error rate"; filter renamed |
+| <img width="600" alt="b_2_overview_kpis" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/b_2_overview_kpis.png" /><br>Cards: "Avg" of steps, Fault 2.33% | <img width="600" alt="a_2_overview_kpis" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/a_2_overview_kpis.png" /><br>Cards: "Selected range", server error 4.19%, definition tooltips |
+| <img width="600" alt="b_3_operations" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/b_3_operations.png" /><br>Operations: Error rate and Availability only, no fault column | <img width="600" alt="a2_3_operations" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/a2_3_operations.png" /><br>Server error rate (5xx) next to Client error rate (4xx); chart colours match; filters renamed |
 
-**Needs PM sign-off:** the definition (fault = 5xx, error = 4xx) is the proposed definition; the catalog number changes from 4xx + 5xx to 5xx only, so a service with many 4xx now shows a lower catalog rate than before.
+Dependencies chart, one colour per measure:
+
+<img width="800" alt="a2_4_dependencies" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/a2_4_dependencies.png" />
+
+The "after" screenshots of the catalog and Operations use a synthetic service with server errors so the wording and colours are visible (numbers move with live data); the Overview "after" shows the earlier capture of the same cards.
+
+**Needs sign-off:** the earlier proposal for this work was "Fault rate" and "Error rate" (fault = 5xx, error = 4xx). This PR uses "Server error rate" and "Client error rate" instead, because "Error rate" beside low availability read as "no errors" and "fault" is AWS wording; the data and queries are unchanged, and all labels are in one module if the wording changes again. The catalog number also changes from 4xx + 5xx to 5xx only, so a service with many 4xx now shows a lower catalog rate than before.
 
 ### 2. Errors say what failed, the likely cause and the next step
 
@@ -76,7 +77,8 @@ The Operations tab error ("Couldn't load operations") uses the same component. T
 
 ### Not covered
 - No changelog entry: release notes in this repo are drafted from PR labels.
-- The catalog has no Error rate column (only Fault rate), so "show both on every tab" is met on Overview, Operations and Dependencies.
+- The catalog shows only the server error rate (no client error column), so both measures appear side by side on Overview, Operations and Dependencies.
+- **Follow-up (separate repo):** the topology node donut tooltip ("% faults (5xx)", "% errors (4xx)") and its accessibility labels come from the `@osd/apm-topology` package in OpenSearch-Dashboards, so they still use the old wording until that package is updated.
 - "Open APM settings" is offered where the page can open the settings (Services, topology map); Operations and Dependencies offer Retry and Copy details.
 - Counts above come from a local stack; the Traces screen belongs to Explore.
 
