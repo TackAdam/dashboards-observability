@@ -36,6 +36,12 @@ Dependencies chart, one colour per measure:
 
 <img width="800" alt="a2_4_dependencies" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/a2_4_dependencies.png" />
 
+**Dependencies table:** the column widths already added up to 100% before the server error column was added, so on a wide window the new column got no width and disappeared, and the client error cell wrapped "0.00%" letter by letter. Every column now has a width, rate values stay on one line, and the two new headers wrap instead of clipping on narrow tables (regression test checks all eight columns carry a width).
+
+| Wide window (2000px) | Narrow (1280px) |
+| --- | --- |
+| <img width="600" alt="a3_deps_table_2000" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/a3_deps_table_2000.png" /> | <img width="600" alt="a3_deps_table_1280" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/defs/a3_deps_table_1280.png" /> |
+
 The "after" screenshots of the catalog and Operations use a synthetic service with server errors so the wording and colours are visible (numbers move with live data); the Overview "after" shows the earlier capture of the same cards.
 
 **Needs sign-off:** the earlier proposal for this work was "Fault rate" and "Error rate" (fault = 5xx, error = 4xx). This PR uses "Server error rate" and "Client error rate" instead, because "Error rate" beside low availability read as "no errors" and "fault" is AWS wording; the data and queries are unchanged, and all labels are in one module if the wording changes again. The catalog number also changes from 4xx + 5xx to 5xx only, so a service with many 4xx now shows a lower catalog rate than before.
