@@ -1,10 +1,11 @@
 ### Description
 
-Two fixes: the same service showing contradicting fault / error numbers on different pages, and error messages that leave the user stuck with no cause or next step. Each section has its own before/after screenshots. Before is current `main`; after is this branch. Stacks on #3018 (merged).
+Three fixes: the same service showing contradicting fault / error numbers on different pages, error messages that leave the user stuck with no cause or next step, and loading and empty states that look broken. Each section has its own before/after screenshots. Before is current `main`; after is this branch. Stacks on #3018 (merged).
 
 1. [One definition of server error rate and client error rate on every tab](#1-one-definition-of-server-error-rate-and-client-error-rate-on-every-tab)
 2. [Errors say what failed, the likely cause and the next step](#2-errors-say-what-failed-the-likely-cause-and-the-next-step)
-3. [Follow-ups from the review of #3018](#3-follow-ups-from-the-review-of-3018)
+3. [Loading and empty states](#3-loading-and-empty-states)
+4. [Follow-ups from the review of #3018](#4-follow-ups-from-the-review-of-3018)
 
 ### 1. One definition of server error rate and client error rate on every tab
 
@@ -70,12 +71,34 @@ Raw message behind "Show details":
 
 The Operations tab error ("Couldn't load operations") uses the same component. The Traces "An error occurred while executing the query" screen is Explore's, not this plugin's, so it is not changed here.
 
-### 3. Follow-ups from the review of #3018
+### 3. Loading and empty states
+
+Panels showed a bare spinner that never ended, and an expanded operation with no requests showed "No data available" in every chart.
+
+- **Skeletons in the shape of the content** (chart, table rows, list, KPI) replace the spinners: the "Top … by server error rate" lists, charts, KPI cards and tables (`shared/components/loading_states.tsx`).
+- **After 10 s** a panel says it is still loading and offers **Retry**; **after 30 s** it switches to the error state from section 2 (cause: the data source took too long; Retry). Tables keep their content and show a banner above it. The thresholds are constants (`use_loading_phase.ts`, eng to confirm). A timeout is a message, not an abort: if the data arrives later it is shown.
+- **An expanded operation or dependency with no requests in the window** shows one message that says why ("No requests for this operation in the selected time range … Try a longer time range") instead of three "No data available" charts. It is not shown when the metrics failed to load (that is an error, not an empty window). A single empty chart says "No data in this time range".
+- **Partial results**: panels load independently, so each shows as it arrives (the latency column already loads separately, section 1 of #3018).
+
+The slow and hung data source is simulated by holding the PromQL requests in the browser (nothing answers); the empty row is simulated by returning empty results.
+
+| Before | After |
+| --- | --- |
+| <img width="600" alt="b_1_loading_4s" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/loading/b_1_loading_4s.png" /><br>Top lists: a bare spinner | <img width="600" alt="a_1_loading_4s" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/loading/a_1_loading_4s.png" /><br>Skeletons in the shape of the list and table |
+| <img width="600" alt="b_2_loading_12s" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/loading/b_2_loading_12s.png" /><br>12 s: the same spinner, no explanation | <img width="600" alt="a_2_loading_12s" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/loading/a_2_loading_12s.png" /><br>12 s: "Still loading…" with Retry; the table says so too |
+| <img width="600" alt="b_3_loading_33s" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/loading/b_3_loading_33s.png" /><br>33 s: still spinning | <img width="600" alt="a_3_loading_33s" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/loading/a_3_loading_33s.png" /><br>33 s: error state with the likely cause, Retry and details |
+| <img width="600" alt="b_4_empty_operation" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/loading/b_4_empty_operation.png" /><br>Expanded operation: "No data available" three times | <img width="600" alt="a_4_empty_operation" src="https://raw.githubusercontent.com/TackAdam/dashboards-observability/chart-tooltip-screenshots/loading/a_4_empty_operation.png" /><br>One message that says why the row is empty |
+
+**Follow-up in OpenSearch-Dashboards (not in this PR):** the trace view that shows "Loading trace…" on a blank page after opening a correlated span lives in Discover › Traces (core). It needs the same treatment there: a trace-waterfall skeleton instead of the blank page, a still-loading notice with Retry after about 10 s, and the error state after about 30 s. The shared pieces here (`useLoadingPhase`, the skeletons and the timeout copy) are small and can be copied or moved to a shared package when that work is picked up.
+
+### 4. Follow-ups from the review of #3018
 
 - The compact header's Refresh button had no accessible name (its label was hidden with `display: none`). The label is now visually hidden, so screen readers still announce "Refresh".
 - The latency filter now keeps applying with the previous values while latency reloads, and is skipped only while no row has a value yet, so the Latency chip and the table agree.
 
 ### Not covered
+- Loading states were checked locally at 15 minutes with a simulated hung data source; the 15-hour and 7-day ranges (where slow loads are real) still need a check on a larger dataset.
+- There is no Cancel button: a request cannot be aborted from these hooks yet, so the slow notice offers Retry only.
 - No changelog entry: release notes in this repo are drafted from PR labels.
 - The catalog shows only the server error rate (no client error column), so both measures appear side by side on Overview, Operations and Dependencies.
 - **Follow-up (separate repo):** the topology node donut tooltip ("% faults (5xx)", "% errors (4xx)") and its accessibility labels come from the `@osd/apm-topology` package in OpenSearch-Dashboards, so they still use the old wording until that package is updated.
